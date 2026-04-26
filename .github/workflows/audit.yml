@@ -1,0 +1,29 @@
+name: audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: pytest
+      # Audit good/ — should pass cleanly (no errors).
+      - run: python -m n8n_audit.cli workflows/good
+      # Audit bad/ — must surface errors. We invert exit code to assert failure.
+      - name: Audit bad/ (expect failure)
+        run: |
+          if python -m n8n_audit.cli workflows/bad; then
+            echo "::error::workflows/bad/ unexpectedly passed the audit"
+            exit 1
+          fi
+          echo "✓ bad/ correctly flagged by the auditor"

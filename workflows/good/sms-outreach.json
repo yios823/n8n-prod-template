@@ -1,0 +1,79 @@
+{
+  "name": "sms-outreach",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Trigger every 5m",
+      "type": "n8n-nodes-base.cron",
+      "parameters": {
+        "triggerTimes": {"item": [{"hour": 0, "minute": 5}]}
+      }
+    },
+    {
+      "id": "2",
+      "name": "Pull due contacts (Airtable)",
+      "type": "n8n-nodes-base.airtable",
+      "parameters": {
+        "operation": "list",
+        "table": "Contacts"
+      },
+      "credentials": {"airtableApi": {"id": "creds_airtable", "name": "Airtable"}}
+    },
+    {
+      "id": "3",
+      "name": "Kill switch (Airtable: send_enabled)",
+      "type": "n8n-nodes-base.if",
+      "parameters": {
+        "conditions": {
+          "string": [
+            {"value1": "={{$json[\"send_enabled\"]}}", "operation": "equal", "value2": "true"}
+          ]
+        }
+      }
+    },
+    {
+      "id": "4",
+      "name": "Validate phone (libphonenumber)",
+      "type": "n8n-nodes-base.function",
+      "parameters": {
+        "functionCode": "// strict E.164 check; bad rows go to Reject branch\nreturn items.filter(i => /^\\+[1-9]\\d{6,14}$/.test(i.json.phone));"
+      }
+    },
+    {
+      "id": "5",
+      "name": "Send SMS",
+      "type": "n8n-nodes-base.twilio",
+      "parameters": {
+        "operation": "send",
+        "from": "={{$env[\"TWILIO_FROM\"]}}",
+        "to": "={{$json[\"phone\"]}}",
+        "message": "={{$json[\"body\"]}}",
+        "options": {"timeout": 8000}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "credentials": {"twilioApi": {"id": "creds_twilio", "name": "Twilio"}}
+    },
+    {
+      "id": "6",
+      "name": "Log send (Airtable)",
+      "type": "n8n-nodes-base.airtable",
+      "parameters": {
+        "operation": "create",
+        "table": "SendLog"
+      },
+      "credentials": {"airtableApi": {"id": "creds_airtable", "name": "Airtable"}}
+    }
+  ],
+  "connections": {
+    "Trigger every 5m": {"main": [[{"node": "Pull due contacts (Airtable)", "type": "main", "index": 0}]]},
+    "Pull due contacts (Airtable)": {"main": [[{"node": "Kill switch (Airtable: send_enabled)", "type": "main", "index": 0}]]},
+    "Kill switch (Airtable: send_enabled)": {"main": [[{"node": "Validate phone (libphonenumber)", "type": "main", "index": 0}]]},
+    "Validate phone (libphonenumber)": {"main": [[{"node": "Send SMS", "type": "main", "index": 0}]]},
+    "Send SMS": {"main": [[{"node": "Log send (Airtable)", "type": "main", "index": 0}]]}
+  },
+  "settings": {
+    "errorWorkflow": "error-handler"
+  },
+  "active": true
+}

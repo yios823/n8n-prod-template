@@ -1,0 +1,53 @@
+{
+  "name": "lead-validate-upsert",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Webhook (POST /lead)",
+      "type": "n8n-nodes-base.webhook",
+      "parameters": {"path": "lead", "responseMode": "lastNode"}
+    },
+    {
+      "id": "2",
+      "name": "Validate email + phone",
+      "type": "n8n-nodes-base.function",
+      "parameters": {
+        "functionCode": "const e=/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/;\nconst p=/^\\+[1-9]\\d{6,14}$/;\nconst keep=[],reject=[];\nfor(const i of items){const o=i.json;if(e.test(o.email||'')&&(!o.phone||p.test(o.phone)))keep.push({json:o});else reject.push({json:{...o,reason:'invalid email or phone'}});}\nreturn [keep, reject];"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Upsert HubSpot contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts/{{$json[\"email\"]}}",
+        "options": {"timeout": 10000}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "credentials": {"httpHeaderAuth": {"id": "creds_hubspot", "name": "HubSpot"}}
+    },
+    {
+      "id": "4",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "parameters": {"options": {"responseCode": 200}}
+    },
+    {
+      "id": "5",
+      "name": "Respond rejected",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "parameters": {"options": {"responseCode": 422}}
+    }
+  ],
+  "connections": {
+    "Webhook (POST /lead)": {"main": [[{"node": "Validate email + phone", "type": "main", "index": 0}]]},
+    "Validate email + phone": {"main": [[{"node": "Upsert HubSpot contact", "type": "main", "index": 0}], [{"node": "Respond rejected", "type": "main", "index": 0}]]},
+    "Upsert HubSpot contact": {"main": [[{"node": "Respond OK", "type": "main", "index": 0}]]}
+  },
+  "settings": {
+    "errorWorkflow": "error-handler"
+  },
+  "active": true
+}

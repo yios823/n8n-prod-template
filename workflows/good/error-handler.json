@@ -1,0 +1,35 @@
+{
+  "name": "error-handler",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "On error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "parameters": {}
+    },
+    {
+      "id": "2",
+      "name": "Notify Slack",
+      "type": "n8n-nodes-base.slack",
+      "parameters": {
+        "channel": "#ops-alerts",
+        "text": "n8n error in workflow {{$json[\"workflow\"][\"name\"]}}: {{$json[\"execution\"][\"error\"][\"message\"]}}"
+      },
+      "credentials": {"slackApi": {"id": "creds_slack", "name": "Slack"}}
+    },
+    {
+      "id": "3",
+      "name": "Log failure (Airtable)",
+      "type": "n8n-nodes-base.airtable",
+      "parameters": {
+        "operation": "create",
+        "table": "Failures"
+      },
+      "credentials": {"airtableApi": {"id": "creds_airtable", "name": "Airtable"}}
+    }
+  ],
+  "connections": {
+    "On error": {"main": [[{"node": "Notify Slack", "type": "main", "index": 0}, {"node": "Log failure (Airtable)", "type": "main", "index": 0}]]}
+  },
+  "active": true
+}

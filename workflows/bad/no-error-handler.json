@@ -1,0 +1,36 @@
+{
+  "name": "sms-outreach-broken",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Trigger every 5m",
+      "type": "n8n-nodes-base.cron",
+      "parameters": {"triggerTimes": {"item": [{"hour": 0, "minute": 5}]}}
+    },
+    {
+      "id": "2",
+      "name": "Pull contacts",
+      "type": "n8n-nodes-base.airtable",
+      "parameters": {"operation": "list", "table": "Contacts"}
+    },
+    {
+      "id": "3",
+      "name": "Send SMS",
+      "type": "n8n-nodes-base.twilio",
+      "parameters": {
+        "operation": "send",
+        "from": "+15555550100",
+        "to": "={{$json[\"phone\"]}}",
+        "message": "={{$json[\"body\"]}}",
+        "authToken": "ACEXAMPLEthisIsNotARealSID1234abcd"
+      },
+      "retryOnFail": true
+    }
+  ],
+  "connections": {
+    "Trigger every 5m": {"main": [[{"node": "Pull contacts", "type": "main", "index": 0}]]},
+    "Pull contacts": {"main": [[{"node": "Send SMS", "type": "main", "index": 0}]]}
+  },
+  "settings": {},
+  "active": true
+}
